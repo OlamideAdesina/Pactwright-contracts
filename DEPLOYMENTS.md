@@ -71,3 +71,30 @@ Testnet is reset periodically; after a reset, re-fund the identities and re-run
 
 None. Pubnet deployment follows the audit (ROADMAP P8-03); `scripts/deploy.sh pubnet` refuses
 to run with placeholder inputs or without `PACTWRIGHT_CONFIRM_PUBNET=yes`.
+
+## Verifying a deployment
+
+A redeploy or an upgrade leaves the hashes above silently wrong. [`scripts/verify-deployment.sh`](scripts/verify-deployment.sh)
+fetches the WASM each contract actually runs and compares it with what this file records. It is
+read-only, needs no keys, and prints one line per contract:
+
+```sh
+scripts/verify-deployment.sh testnet
+```
+
+```
+verifying testnet against deployments/testnet.env
+pact           OK        CDUXJJUNYFILEYHE3LITANJEKCDFERNAABOSG75OWATFVM776BCMFEV6  748b5dbcc800d8cd3bdaf4b24555bfa8e3659cdefb60888791fb9a086b35d1a4
+ReceiptAnchor  OK        CCLPJIYCSZXAK5HQNVOBO634YGATAL7ASE6HZRFQLKB3TJHMK7NCEDXZ  d7ec929b1f678d1f26f98dd803a566a44502ce7ddb890613612007166061f31e
+all recorded hashes match the deployed WASM.
+```
+
+`OK` means the on-chain bytes hash to the recorded value. `MISMATCH` prints both hashes: the
+deployment changed without this file being updated. `ERROR` means a recorded value is empty or the
+contract could not be fetched. Any line that is not `OK` exits 1, so the script is usable in CI.
+`pubnet` refuses to run while `deployments/pubnet.env` records no contract IDs.
+
+Run it after every `scripts/deploy.sh`, and on demand from the `verify-deployment` workflow
+(`workflow_dispatch`, testnet) to catch a change nobody made. `ReceiptAnchor` additionally has its
+vendored copy checked against `vendor/wasm/SHA256SUMS` by `scripts/check_vendor_hashes.sh`; the
+on-chain check proves the deployed instance, not just the file in this repo.
